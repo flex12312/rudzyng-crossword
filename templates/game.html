@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Переплёт · Иронские кроссворды</title>
+<link rel="icon" href="{{url_for('static',filename='weave.svg')}}">
+<link rel="stylesheet" href="{{ url_for('static',filename='game.css') }}">
+<script defer src="{{ url_for('static',filename='game.js') }}"></script>
+</head>
+<body>
+{% macro token() %}<input type="hidden" name="csrf" value="{{s.csrf}}"><input type="hidden" name="revision" value="{{s.revision}}">{% endmacro %}
+{% set done = g.seconds is not none %}
+{% set count = g.order|length %}
+<main data-done="{{1 if done else 0}}">
+<header>
+<strong><img alt="" src="{{url_for('static',filename='weave.svg')}}">Переплёт</strong>
+<nav>
+<button data-open="routes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q16 3 12 6V20"/></svg>Кроссворды</button>
+<button aria-label="Как играть" data-open="rules">?</button>
+</nav>
+</header>
+<form id="game" method="post" action="{{url_for('play')}}">
+{{token()}}
+<script id="state" type="application/json">{{dict(clues=clues,letters=g.letters,hits=g.hits)|tojson}}</script>
+<div class="layout">
+<section class="paper"><div id="grid" aria-label="Кроссворд"></div></section>
+<section class="side">
+<div class="summary"><div><small>№ {{"%02d"|format(g.mission)}}</small><h1>{{m.name}}</h1></div><span id="progress"></span></div>
+<progress id="meter" max="{{count}}" value="{{g.hits|length}}" aria-label="Решено слов"></progress>
+<div id="list"></div>
+<div class="actions">
+<button type="button" id="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6c0-4 3-4 3-8a6 6 0 0 0-12 0c0 4 3 4 3 8ZM10 21h4M2 10H1m22 0h-1M5 3 4 2m15 1 1-1M12 1v1"/></svg>Открыть букву</button>
+{% if done %}<button type="button" class="depart" data-open="result">Итоги</button>{% endif %}
+<span id="note" role="status"></span>
+</div>
+</section>
+</div>
+{% if not done %}<div id="keyboard" aria-label="Клавиатура"></div>{% endif %}
+</form>
+
+{% if s.player or s.warning %}<p class="profile">{{s.player.name if s.player else s.warning}}{% if s.player %} · Рудзынг{% if s.player.points is not none %} · {{s.player.points}} б.{% endif %}{% endif %}</p>{% endif %}
+<dialog id="routes"><button class="close" type="button" data-close aria-label="Закрыть">×</button>
+<h2>Кроссворды</h2><form class="routes" method="post" action="{{url_for('play')}}">{{token()}}<input type="hidden" name="action" value="open">
+{% for id, entry in missions.items() %}
+{% set saved=s.games.get(id|string) %}
+<button name="mid" value="{{id}}" class="{{'current' if g.mission==id}}"><b>{{"%02d"|format(id)}} · {{entry.name}}</b><small>{{saved.hits|length if saved else 0}} / {{entry.tasks|length}}{% if s.best.get(id|string) %} · Рекорд {{s.best[id|string]}}/3{% endif %}</small></button>
+{% endfor %}
+</form></dialog>
+<dialog id="rules"><button class="close" type="button" data-close aria-label="Закрыть">×</button><h2>Как играть</h2>
+<p>Выбери русское слово и впиши его перевод на иронском. Нажми на пересечение ещё раз, чтобы сменить направление.</p>
+<p>Верная буква останется в сетке. Ошибку можно сразу исправить. На физической клавиатуре для Ӕ подойдёт клавиша Ё.</p>
+<p>Без подсказок ты получишь 3 балла. Одна или две открытые буквы дадут 2 балла, больше — 1 балл.</p>
+<button class="depart" data-close>Понятно</button></dialog>
+{% if done %}<dialog id="result"><button class="close" type="button" data-close aria-label="Закрыть">×</button>
+<h2>Кроссворд решён!</h2>
+<div class="result-score">{{points}} / 3 балла</div>
+<p>Решено {{count}} из {{count}} · {{g.seconds}} с<br>Открыто букв — {{g.hints}} · Промахов — {{g.mistakes}}</p>
+{% if g.sync=='saved' %}<p>Рудзынг принял результат. +{{points}} б.</p>
+{% elif g.sync in ['sending','unknown'] %}<p>Подтверждение от Рудзынга пока не получено. Проверь профиль на портале.</p>
+{% elif g.sync=='pending' %}<form class="login" method="post" action="{{url_for('login')}}">{{token()}}
+<b>Войди в Рудзынг, чтобы сохранить баллы</b>
+{% if request.args.get('failed') %}<span role="alert">Вход не удался. Проверь данные.</span>{% endif %}
+<input name="login" aria-label="Логин" autocomplete="username" placeholder="Логин" required maxlength="256">
+<input name="password" aria-label="Пароль" type="password" autocomplete="current-password" placeholder="Пароль" required maxlength="1024">
+<button class="depart">Войти</button></form><a href="{{register}}" target="_blank" rel="noopener noreferrer">Регистрация в Рудзынге</a>
+{% endif %}
+{% if g.mission < 16 %}
+<form method="post" action="{{url_for('play')}}" class="continue">{{token()}}
+<input type="hidden" name="action" value="open">
+<button class="depart" name="mid" value="{{g.mission+1}}">Следующий кроссворд →</button>
+</form>{% endif %}
+<div class="result-actions"><form method="post" action="{{url_for('play')}}">{{token()}}<button name="action" value="replay">Ещё раз</button></form><button type="button" data-open="routes">Кроссворды →</button></div>
+</dialog>{% endif %}
+</main></body></html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Переплёт · Редактор</title>
+<link rel="stylesheet" href="{{url_for('static', filename='game.css')}}"></head>
+<body class="editor"><main>
+<header><div class="brand">Переплёт</div><a href="{{url_for('listing')}}">Скачать missions.json</a></header>
+{% if saved in missions %}<p role="status">Миссия «{{missions[saved].name}}» сохранена под номером {{saved}}.</p>{% endif %}
+<h2>Новая миссия</h2>
+<p>Выберите кроссворд и отметьте от 4 слов.</p>
+<nav>{% for scene in scenes %}<a href="{{url_for('home',scene=loop.index)}}" class="{{'current' if n==loop.index}}">{{scene.name}}</a>{% endfor %}</nav>
+<form method="post" action="{{url_for('home')}}">
+<input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="scene" value="{{n}}">
+<p><label>Название <input name="name" required minlength="2" maxlength="32" value="{{request.form.get('name','')}}"></label></p>
+<div class="choices">{% for item in items %}<label><input type="checkbox" name="item" value="{{loop.index0}}" {% if loop.index0|string in request.form.getlist('item') %}checked{% endif %}> <b lang="os">{{item[0]}}</b> · {{item[1]}}</label>{% endfor %}</div>
+{% if error %}<p role="alert">{{error}}</p>{% endif %}
+<p><button class="pill">Создать миссию</button></p>
+</form>
+<h2>Все миссии</h2>
+{% for key, m in missions.items() %}<p>{{key}}. {{m.name}} · {{m.tasks|length}}</p>{% endfor %}
+</main></body></html>
